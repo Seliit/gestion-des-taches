@@ -358,11 +358,22 @@ select t.ok((select done_at is not null from quick_list_items where text = 'Rela
 update quick_list_items set note = 'Appelée lundi' where text = 'Point tréso';
 select t.ok((select note from quick_list_items where text = 'Point tréso') = 'Appelée lundi', 'elle ajoute une note sur une ligne');
 select t.ok(t.rows('delete from quick_lists') = 0, 'elle ne peut pas supprimer la liste');
+update quick_list_items set reply = 'Fait, en attente de réponse', reply_by = null where text = 'Point tréso';
+select t.ok((select reply_by = '00000000-0000-0000-0000-0000000000e2' and reply_at is not null from quick_list_items where text = 'Point tréso'), 'elle répond sur une ligne (signée par la base)');
+update quick_list_items set urgent = true, due_date = current_date + 3 where text = 'Point tréso';
+select t.ok((select urgent and due_date is not null and reply_by is not null from quick_list_items where text = 'Point tréso'), 'urgent et date limite ; la réponse garde son auteur');
+:as_admin1
+select t.ok(exists (select 1 from notifications where title like '% a répondu' and link = '/listes/f1000000-0000-0000-0000-000000000001'), 'l''auteur est prévenu de la réponse');
+insert into quick_list_templates (title, body) values ('Lundi Amazon', 'SELIIT :\n* Buy box');
+select t.ok((select count(*) from quick_list_templates) = 1, 'l''auteur enregistre un modèle');
+select t.throws($q$insert into quick_list_templates (title, body, created_by) values ('x', 'y', '00000000-0000-0000-0000-0000000000e2')$q$, 'pas de modèle au nom d''un autre');
 :as_emp3
 select t.ok((select count(*) from quick_lists) = 0, 'un tiers ne voit pas la liste');
 select t.ok(t.rows('update quick_list_items set done = false') = 0, 'un tiers ne coche rien');
 select t.throws($q$insert into quick_list_items (list_id, text) values ('f1000000-0000-0000-0000-000000000001', 'x')$q$, 'un tiers n''ajoute pas de ligne');
 select t.throws($q$insert into quick_lists (title, created_by) values ('x', '00000000-0000-0000-0000-0000000000a1')$q$, 'impossible de créer une liste au nom d''un autre');
+:as_emp3
+select t.ok((select count(*) from quick_list_templates) = 0, 'un tiers ne voit pas les modèles des autres');
 :as_super
 select t.ok((select count(*) from quick_lists) = 1, 'super-admin voit toutes les listes');
 :as_anon

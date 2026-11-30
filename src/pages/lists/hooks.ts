@@ -21,6 +21,67 @@ export interface QuickListItem {
   done_at: string | null
   position: number
   note: string | null
+  urgent: boolean
+  due_date: string | null
+  reply: string | null
+  reply_by: string | null
+  reply_at: string | null
+}
+export interface QuickListTemplate {
+  id: string
+  title: string
+  body: string
+  created_by: string | null
+  created_at: string
+}
+
+export function useTemplates() {
+  const { session } = useAuth()
+  return useQuery({
+    queryKey: ['quick_list_templates'],
+    enabled: !!session,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('quick_list_templates').select('*').order('title')
+      if (error) throw error
+      return data as QuickListTemplate[]
+    },
+  })
+}
+
+/** Enregistre (ou remplace, à titre égal) un modèle de liste. */
+export async function saveTemplate(title: string, body: string, existing: QuickListTemplate[] = []) {
+  const t = title.trim().slice(0, 200)
+  const same = existing.find((x) => x.title.toLowerCase() === t.toLowerCase())
+  const { error } = same
+    ? await supabase.from('quick_list_templates').update({ body }).eq('id', same.id)
+    : await supabase.from('quick_list_templates').insert({ title: t, body })
+  if (error) throw error
+  return !!same
+}
+
+/** Lignes cochées depuis une date, avec le titre de leur liste. */
+export function useDoneSince(since: string, until?: string) {
+  const { session } = useAuth()
+  return useQuery({
+    queryKey: ['quick_list_done', since, until],
+    enabled: !!session,
+    queryFn: async () => {
+      let q = supabase
+        .from('quick_list_items')
+        .select('id, section, text, note, reply, done_at, list_id, quick_lists(title, assignee_id)')
+        .eq('done', true)
+        .gte('done_at', since)
+        .order('done_at', { ascending: false })
+        .limit(1000)
+      if (until) q = q.lt('done_at', until)
+      const { data, error } = await q
+      if (error) throw error
+      return (data ?? []) as unknown as {
+        id: string; section: string | null; text: string; note: string | null; reply: string | null; done_at: string; list_id: string
+        quick_lists: { title: string; assignee_id: string | null } | null
+      }[]
+    },
+  })
 }
 
 export function useQuickLists() {

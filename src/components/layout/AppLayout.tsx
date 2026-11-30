@@ -175,6 +175,7 @@ function useRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_list_items' }, () => {
         qc.invalidateQueries({ queryKey: ['quick_list'] })
         qc.invalidateQueries({ queryKey: ['quick_lists'] })
+        qc.invalidateQueries({ queryKey: ['quick_list_done'] })
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_lists' }, () => {
         qc.invalidateQueries({ queryKey: ['quick_lists'] })
