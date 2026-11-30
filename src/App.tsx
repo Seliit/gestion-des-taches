@@ -14,6 +14,7 @@ import ActivityPage from '@/pages/ActivityPage'
 import MyList from '@/pages/MyList'
 import Lists from '@/pages/lists/Lists'
 import ListDetail from '@/pages/lists/ListDetail'
+import Bilan from '@/pages/lists/Bilan'
 import StockPage from '@/pages/StockPage'
 import ProductBoard from '@/pages/products/ProductBoard'
 import ShoppingList from '@/pages/products/ShoppingList'
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="stock" element={<StockPage />} />
         <Route path="ma-liste" element={<MyList />} />
         <Route path="listes" element={<Navigate to="/" replace />} />
+        <Route path="listes/bilan" element={<Bilan />} />
         <Route path="listes/:id" element={<ListDetail />} />
         <Route path="produits" element={<ProductBoard />} />
         <Route path="produits/courses" element={<ShoppingList />} />

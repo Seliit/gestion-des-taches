@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { formatDistanceToNow } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { ChevronRight, ListChecks, Loader2, Repeat, Send, X } from 'lucide-react'
+import { BarChart3, Bookmark, BookmarkPlus, ChevronRight, ListChecks, Loader2, Mic, MicOff, Repeat, Send, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/AppLayout'
@@ -16,7 +16,8 @@ import { fullName } from '@/lib/labels'
 import { itemsToText, parseQuickList } from '@/lib/quickList'
 import { errorMessage, supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
-import { useQuickList, useQuickLists } from './hooks'
+import { saveTemplate, useQuickList, useQuickLists, useTemplates } from './hooks'
+import { useDictation } from './useDictation'
 
 const LAST_PERSON = 'listes:personne'
 
@@ -35,11 +36,16 @@ export default function Lists() {
   const sent = (lists.data ?? []).filter((l) => l.assignee_id !== uid)
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-5">
+    <div className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
       <PageHeader
         title="Listes"
         description="Collez votre liste, envoyez-la, suivez ce qui est coché."
         icon={<span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><ListChecks className="size-5" /></span>}
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/listes/bilan"><BarChart3 className="size-4" /> Bilan de la semaine</Link>
+          </Button>
+        }
       />
 
       {lists.isLoading ? (
@@ -123,6 +129,28 @@ function NewList({ people, myId }: { people: { id: string; first_name: string; l
 
   const parsed = parseQuickList(text)
   const sections = new Set(parsed.items.map((i) => i.section ?? ''))
+  const urgentCount = parsed.items.filter((i) => i.urgent).length
+  const datedCount = parsed.items.filter((i) => i.due_date).length
+  const templates = useTemplates()
+  const dictation = useDictation((line) => setText((t) => (t && !t.endsWith('\n') ? t + '\n' : t) + line + '\n'))
+
+  async function saveAsTemplate() {
+    const name = title.trim() || parsed.title || ''
+    if (!name) return toast.error('Donnez un titre à la liste pour l’enregistrer comme modèle.')
+    try {
+      const replaced = await saveTemplate(name, text.trim(), templates.data)
+      toast.success(replaced ? `Modèle « ${name} » mis à jour` : `Modèle « ${name} » enregistré`)
+      qc.invalidateQueries({ queryKey: ['quick_list_templates'] })
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+  async function deleteTemplate(id: string) {
+    const { error } = await supabase.from('quick_list_templates').delete().eq('id', id)
+    if (error) return toast.error(errorMessage(error))
+    qc.invalidateQueries({ queryKey: ['quick_list_templates'] })
+  }
+  const [manageTpl, setManageTpl] = useState(false)
 
   async function create() {
     if (!parsed.items.length) return toast.error('Collez au moins une ligne.')
@@ -142,14 +170,22 @@ function NewList({ people, myId }: { people: { id: string; first_name: string; l
       if (error) throw error
       const { error: e2 } = await supabase
         .from('quick_list_items')
-        .insert(parsed.items.map((it, i) => ({ list_id: data.id, section: it.section?.slice(0, 80) ?? null, text: it.text, position: i + 1 })))
+        .insert(
+          parsed.items.map((it, i) => ({
+            list_id: data.id, section: it.section?.slice(0, 80) ?? null, text: it.text, position: i + 1, urgent: it.urgent, due_date: it.due_date,
+          })),
+        )
       if (e2) throw e2
       if (carryId && carry.data?.list) {
         // Les notes suivent les lignes reprises (même bloc, même texte), puis l'ancienne liste est archivée.
         const { data: fresh } = await supabase.from('quick_list_items').select('id, section, text').eq('list_id', data.id)
-        for (const old of carryLeft.filter((i) => i.note)) {
+        for (const old of carryLeft.filter((i) => i.note || i.due_date || i.reply)) {
           const match = (fresh ?? []).find((n) => n.text === old.text && (n.section ?? null) === (old.section ?? null))
-          if (match) await supabase.from('quick_list_items').update({ note: old.note }).eq('id', match.id)
+          if (!match) continue
+          const patch: Record<string, unknown> = { note: old.note }
+          if (old.due_date) patch.due_date = old.due_date
+          if (old.reply) patch.reply = old.reply
+          await supabase.from('quick_list_items').update(patch).eq('id', match.id)
         }
         await supabase.from('quick_lists').update({ archived_at: new Date().toISOString() }).eq('id', carryId)
       }
@@ -188,17 +224,65 @@ function NewList({ people, myId }: { people: { id: string; first_name: string; l
           </button>
         </div>
       )}
+      {(templates.data?.length ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-medium text-muted-foreground">Modèles :</span>
+          {templates.data!.map((t) => (
+            <span key={t.id} className="inline-flex items-center rounded-full border bg-muted/40 text-sm">
+              <button
+                type="button"
+                className="flex items-center gap-1 px-2.5 py-1"
+                onClick={() => {
+                  setText(t.body + '\n')
+                  setTitle(t.title)
+                }}
+              >
+                <Bookmark className="size-3.5 text-primary" /> {t.title}
+              </button>
+              {manageTpl && (
+                <button type="button" aria-label={`Supprimer le modèle ${t.title}`} className="pr-2 text-red-600" onClick={() => deleteTemplate(t.id)}>
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </span>
+          ))}
+          <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setManageTpl((v) => !v)}>
+            {manageTpl ? 'Terminé' : 'Gérer'}
+          </button>
+        </div>
+      )}
+      <div className="relative">
       <Textarea
         rows={10}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={'Collez votre liste, par exemple :\n\nUzeet :\n* Relancer Cassandre\n* Compta\n\nSELIIT :\n- Point tréso\n- Buy box'}
-        className="font-[inherit] text-[15px]"
+        placeholder={'Collez ou dictez votre liste, par exemple :\n\nUzeet :\n* Relancer Cassandre pour vendredi\n* Compta (urgent)\n\nSELIIT :\n- Point tréso\n- Buy box'}
+        className="font-[inherit] pb-12 text-[15px]"
       />
+        {dictation.supported && (
+          <Button
+            type="button"
+            size="sm"
+            variant={dictation.listening ? 'default' : 'outline'}
+            className={cn('absolute bottom-2 right-2', dictation.listening && 'animate-pulse bg-red-600 hover:bg-red-600')}
+            onClick={dictation.toggle}
+          >
+            {dictation.listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+            {dictation.listening ? 'Arrêter' : 'Dicter'}
+          </Button>
+        )}
+      </div>
+      {dictation.listening && (
+        <p className="text-xs text-muted-foreground">
+          Parlez : chaque phrase devient une ligne. Dites « Uzeet deux points » pour commencer un bloc, « urgent » pour marquer une ligne.
+        </p>
+      )}
       {parsed.items.length > 0 && (
         <p className="text-sm text-muted-foreground">
           {parsed.items.length} ligne{parsed.items.length > 1 ? 's' : ''} à cocher
           {sections.size > 1 || !sections.has('') ? ` · ${[...sections].filter(Boolean).join(', ')}` : ''}
+          {urgentCount > 0 && ` · 🔥 ${urgentCount} urgente${urgentCount > 1 ? 's' : ''}`}
+          {datedCount > 0 && ` · 📅 ${datedCount} avec date`}
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
@@ -211,6 +295,11 @@ function NewList({ people, myId }: { people: { id: string; first_name: string; l
       <Button onClick={create} disabled={saving || !parsed.items.length} size="lg">
         {saving ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Créer la liste
       </Button>
+      {parsed.items.length > 0 && (
+        <Button variant="ghost" size="sm" className="self-center text-muted-foreground" onClick={saveAsTemplate}>
+          <BookmarkPlus className="size-4" /> Enregistrer comme modèle
+        </Button>
+      )}
     </Card>
   )
 }
