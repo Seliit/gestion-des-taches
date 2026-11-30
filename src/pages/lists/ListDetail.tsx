@@ -257,13 +257,13 @@ function ItemRow({
         <button type="button" onClick={() => (open ? setOpen(false) : start())} className="min-w-0 flex-1 pt-1 text-left">
           <span className={cn('block text-[15px] leading-snug', item.done && 'line-through')}>{item.text}</span>
           {item.note && !open && (
-            <span className="mt-1 flex items-start gap-1 text-sm text-muted-foreground">
-              <StickyNote className="mt-0.5 size-3.5 shrink-0" />
-              <span className="line-clamp-3 whitespace-pre-line">{item.note}</span>
+            <span className="mt-2 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-sm font-medium text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">
+              <StickyNote className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="whitespace-pre-line break-words">{item.note}</span>
             </span>
           )}
           {!item.note && !open && !item.done && (
-            <span className="mt-0.5 block text-xs text-muted-foreground/70">+ note</span>
+            <span className="mt-0.5 block text-xs font-medium text-amber-700/80 dark:text-amber-400/80">+ note</span>
           )}
         </button>
         {editing && (
