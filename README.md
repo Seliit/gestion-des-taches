@@ -1,27 +1,21 @@
-# Pilotage — gestion des tâches multi-sociétés
+# Pilotage — listes et idées produits
 
-Application web privée pour piloter 3 sociétés (ou plus) : tâches, projets, équipes, collaborateurs,
-tableaux de bord, notifications, avec des données **strictement séparées par société** et des
-permissions **vérifiées par la base de données** (pas seulement masquées dans l'interface).
+Application web privée, volontairement simple, avec **deux parties seulement** :
+
+| Partie | Ce qu'elle fait |
+|---|---|
+| **Listes** (accueil) | Coller ou dicter une liste (blocs par société), l'envoyer sur WhatsApp, cocher d'un appui, urgent 🔥, date limite, notes, réponses du destinataire, relance, report du reste, modèles, bilan de la semaine |
+| **Idées produits** | Tableau Amazon façon Trello (colonnes, cartes avec photos, prix, ROI, quantités) et liste de courses |
+
+Plus une page « Mon compte » (nom, téléphone pour WhatsApp, photo, thème, mot de passe).
+
+> Décembre 2026 : l'ancien module tâches / projets / équipes / tableaux de bord / stock à perte a été retiré
+> de l'interface. **Les tables correspondantes existent toujours en base** (rien n'a été supprimé).
 
 **Stack :** React 19 + TypeScript + Vite · Tailwind CSS 4 + composants style shadcn/ui (Radix) ·
-Supabase (PostgreSQL, Auth, Storage, Realtime, Edge Functions, pg_cron).
+Supabase (PostgreSQL, Auth, Storage, Realtime).
 
 ---
-
-## Fonctionnalités (MVP)
-
-| Domaine | Ce qui est livré |
-|---|---|
-| Authentification | Connexion par mot de passe ou lien e-mail, mot de passe oublié, inscription **uniquement sur invitation** |
-| Sociétés | Création guidée des 3 sociétés, nom / logo / couleur personnalisables, dashboard par société |
-| Rôles | Super-administrateur, administrateur de société, manager, employé — **définis par société** |
-| Tâches | Titre, description, société, projet, créateur, responsable, collaborateurs, priorité, statut, dates, sous-tâches, checklist, commentaires avec @mentions, fichiers joints, historique, rappels, récurrence, tâches privées, archivage |
-| Vues | Kanban (glisser-déposer), Liste (tri, filtres, modification rapide), Calendrier (jour / semaine / mois), Mes tâches, Aujourd'hui, Vue équipe, Toutes les tâches |
-| Dashboards | Global (comparatif des sociétés, KPI, graphiques, charge par employé, échéances) et par société, filtres société / employé / équipe / projet / période |
-| Notifications | Centre de notifications lu / non lu, temps réel, préférences, rappels automatiques (échéance proche, retard) même application fermée |
-| Traçabilité | Journal horodaté **non modifiable** (même par le propriétaire de la base) |
-| Divers | Recherche globale (Ctrl K), mode clair / sombre, responsive mobile, export CSV, interface 100 % française |
 
 ## Sécurité : comment elle est garantie
 

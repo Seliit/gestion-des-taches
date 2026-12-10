@@ -92,12 +92,12 @@ export function useQuickLists() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('quick_lists')
-        .select('*, quick_list_items(done)')
+        .select('*, quick_list_items(done, urgent, due_date)')
         .is('archived_at', null)
         .order('created_at', { ascending: false })
         .limit(100)
       if (error) throw error
-      return data as (QuickList & { quick_list_items: { done: boolean }[] })[]
+      return data as (QuickList & { quick_list_items: { done: boolean; urgent: boolean; due_date: string | null }[] })[]
     },
   })
 }
