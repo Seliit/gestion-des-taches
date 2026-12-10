@@ -51,7 +51,7 @@ export default function ShoppingList() {
   )
 
   return (
-    <div className="theme-produits dark -mx-4 -my-5 min-h-[calc(100dvh-3.5rem)] bg-background px-4 py-5 text-foreground sm:-mx-6 sm:px-6">
+    <div className="theme-produits dark min-h-full bg-background px-4 pb-24 pt-5 text-foreground sm:px-6 md:pb-10">
       <div className="mx-auto grid w-full max-w-xl gap-4">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" asChild>

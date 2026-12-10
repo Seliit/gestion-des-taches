@@ -105,7 +105,7 @@ export default function ProductBoard() {
   const covers = usePhotoUrls(coverPaths).data ?? {}
 
   return (
-    <div className="theme-produits dark -mx-4 -my-5 flex h-[calc(100dvh-3.5rem)] flex-col bg-background text-foreground sm:-mx-6">
+    <div className="theme-produits dark flex h-full flex-col bg-background pb-16 text-foreground md:pb-0">
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-6">
         <div className="mr-auto flex min-w-0 items-center gap-2">
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">

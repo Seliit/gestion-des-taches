@@ -39,9 +39,9 @@ export function parseDue(text: string, today = new Date()): string | null {
   return null
 }
 
-/** « urgent », « urgence », 🔥 ou « !! » dans la ligne = ligne urgente. */
+/** « urgent », « urgence », 🔥, 🔴 ou « !! » dans la ligne = ligne urgente. */
 export function isUrgentText(text: string) {
-  return /🔥|\burgen(t|te|ce|ces)\b|!!/iu.test(text)
+  return /🔥|🔴|\burgen(t|te|ce|ces)\b|!!/iu.test(text)
 }
 
 /** « ven. 4 déc. » */
@@ -81,7 +81,10 @@ export function parseQuickList(raw: string): { title: string | null; items: Pars
   let title: string | null = null
   let section: string | null = null
   const items: ParsedItem[] = []
-  for (const line0 of raw.replace(INVISIBLE, '').replace(/\t/g, ' ').split(/\r?\n/)) {
+  const lines = raw.replace(INVISIBLE, '').replace(/\t/g, ' ').split(/\r?\n/)
+  // Liste à puces : une ligne courte sans puce (« SELIIT Vinted ») ouvre un bloc, même sans « : ».
+  const bulleted = lines.some((l) => BULLET.test(l.trim()))
+  for (const line0 of lines) {
     const line = line0.trim()
     if (!line) continue
     const hasBullet = BULLET.test(line)
@@ -96,7 +99,12 @@ export function parseQuickList(raw: string): { title: string | null; items: Pars
       title = text.replace(/\s*[👇:]+\s*$/u, '').trim() || text
       continue
     }
-    const clean = text.replace(/^🔥\s*/u, '').slice(0, 500)
+    if (bulleted && !hasBullet && text.length <= 40 && !/[.?!…]$/u.test(text)) {
+      section = text
+      continue
+    }
+    // 🔥 / 🔴 (urgent) et ➕ (nouveau) en tête de ligne ne restent pas dans le texte.
+    const clean = text.replace(/^(?:[🔥🔴➕]\uFE0F?\s*)+/u, '').slice(0, 500)
     items.push({ section, text: clean, urgent: isUrgentText(text), due_date: parseDue(text) })
   }
   return { title, items }

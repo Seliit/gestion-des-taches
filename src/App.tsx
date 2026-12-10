@@ -3,24 +3,13 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { Spinner } from '@/components/ui/misc'
 import { useAuth } from '@/context/auth'
 import { isConfigured } from '@/lib/supabase'
-import Dashboard from '@/pages/Dashboard'
-import CompanyPage from '@/pages/CompanyPage'
-import TaskDetail from '@/pages/TaskDetail'
-import Projects, { ProjectDetail } from '@/pages/Projects'
-import Collaborators, { CollaboratorDetail } from '@/pages/Collaborators'
-import Teams from '@/pages/Teams'
-import Reports from '@/pages/Reports'
-import ActivityPage from '@/pages/ActivityPage'
-import MyList from '@/pages/MyList'
 import Lists from '@/pages/lists/Lists'
 import ListDetail from '@/pages/lists/ListDetail'
 import Bilan from '@/pages/lists/Bilan'
-import StockPage from '@/pages/StockPage'
 import ProductBoard from '@/pages/products/ProductBoard'
 import ShoppingList from '@/pages/products/ShoppingList'
-import { AllTasks, CalendarPage, InvitationsPage, MyTasks, NotificationsPage, TeamView, Today } from '@/pages/TaskPages'
-import { CompaniesSettings, NotificationSettings, ProfileSettings, RolesSettings, SecuritySettings } from '@/pages/settings/Settings'
-import { Login, NotConfigured, SetPassword, Setup } from '@/pages/Auth'
+import Account from '@/pages/Account'
+import { Login, NotConfigured, SetPassword } from '@/pages/Auth'
 
 function Protected() {
   const { session, loading, profile } = useAuth()
@@ -35,12 +24,13 @@ function Protected() {
   if (profile && !profile.is_active)
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
-        Votre compte a été désactivé. Contactez votre administrateur.
+        Votre compte a été désactivé.
       </div>
     )
   return <AppLayout />
 }
 
+/** L'app se résume à deux choses : les listes et les idées produits. */
 export default function App() {
   if (!isConfigured) return <NotConfigured />
   return (
@@ -49,36 +39,13 @@ export default function App() {
       <Route path="/definir-mot-de-passe" element={<SetPassword />} />
       <Route element={<Protected />}>
         <Route index element={<Lists />} />
-        <Route path="tableau-de-bord" element={<Dashboard />} />
-        <Route path="stock" element={<StockPage />} />
-        <Route path="ma-liste" element={<MyList />} />
         <Route path="listes" element={<Navigate to="/" replace />} />
         <Route path="listes/bilan" element={<Bilan />} />
         <Route path="listes/:id" element={<ListDetail />} />
         <Route path="produits" element={<ProductBoard />} />
         <Route path="produits/courses" element={<ShoppingList />} />
-        <Route path="configuration" element={<Setup />} />
-        <Route path="aujourdhui" element={<Today />} />
-        <Route path="taches" element={<AllTasks />} />
-        <Route path="taches/:id" element={<TaskDetail />} />
-        <Route path="mes-taches" element={<MyTasks />} />
-        <Route path="equipe" element={<TeamView />} />
-        <Route path="calendrier" element={<CalendarPage />} />
-        <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="invitations" element={<InvitationsPage />} />
-        <Route path="societes/:id" element={<CompanyPage />} />
-        <Route path="projets" element={<Projects />} />
-        <Route path="projets/:id" element={<ProjectDetail />} />
-        <Route path="collaborateurs" element={<Collaborators />} />
-        <Route path="collaborateurs/:id" element={<CollaboratorDetail />} />
-        <Route path="equipes" element={<Teams />} />
-        <Route path="rapports" element={<Reports />} />
-        <Route path="historique" element={<ActivityPage />} />
-        <Route path="parametres/profil" element={<ProfileSettings />} />
-        <Route path="parametres/societes" element={<CompaniesSettings />} />
-        <Route path="parametres/roles" element={<RolesSettings />} />
-        <Route path="parametres/notifications" element={<NotificationSettings />} />
-        <Route path="parametres/securite" element={<SecuritySettings />} />
+        <Route path="compte" element={<Account />} />
+        {/* Les anciennes pages (tâches, projets, stock…) renvoient vers les listes. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

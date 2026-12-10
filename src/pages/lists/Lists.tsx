@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { formatDistanceToNow } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { BarChart3, Bookmark, BookmarkPlus, ChevronRight, ListChecks, Loader2, Mic, MicOff, Repeat, Send, X } from 'lucide-react'
+import { BarChart3, Bookmark, BookmarkPlus, ChevronRight, Loader2, Mic, MicOff, Plus, Repeat, Send, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/AppLayout'
@@ -12,8 +12,8 @@ import { Input, NativeSelect, Textarea } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/misc'
 import { useAuth } from '@/context/auth'
 import { useProfiles } from '@/hooks/data'
-import { fullName } from '@/lib/labels'
-import { itemsToText, parseQuickList } from '@/lib/quickList'
+import { firstName, fullName } from '@/lib/labels'
+import { dueState, itemsToText, parseQuickList } from '@/lib/quickList'
 import { errorMessage, supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 import { saveTemplate, useQuickList, useQuickLists, useTemplates } from './hooks'
@@ -36,61 +36,65 @@ export default function Lists() {
   const sent = (lists.data ?? []).filter((l) => l.assignee_id !== uid)
 
   return (
-    <div className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
         title="Listes"
         description="Collez votre liste, envoyez-la, suivez ce qui est coché."
-        icon={<span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><ListChecks className="size-5" /></span>}
         actions={
           <Button variant="outline" size="sm" asChild>
-            <Link to="/listes/bilan"><BarChart3 className="size-4" /> Bilan de la semaine</Link>
+            <Link to="/listes/bilan"><BarChart3 className="size-4" /> Bilan</Link>
           </Button>
         }
       />
 
+      <NewList people={others} myId={uid} startOpen={!lists.isLoading && !lists.data?.length} />
+
       {lists.isLoading ? (
-        <Skeleton className="h-24" />
+        <div className="grid gap-2">
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+        </div>
       ) : (
-        mine.length > 0 && <ListGroup title="Pour moi" lists={mine} who={(l) => `De ${fullName(profiles.map.get(l.created_by ?? ''))}`} />
-      )}
-
-      <NewList people={others} myId={uid} />
-
-      {sent.length > 0 && (
-        <ListGroup title="Listes envoyées" lists={sent} who={(l) => `Pour ${l.assignee_id ? fullName(profiles.map.get(l.assignee_id)) : 'personne'}`} />
+        <>
+          {mine.length > 0 && <ListGroup title="Pour moi" lists={mine} who={(l) => `De ${firstName(profiles.map.get(l.created_by ?? ''))}`} />}
+          {sent.length > 0 && (
+            <ListGroup title="Envoyées" lists={sent} who={(l) => `Pour ${l.assignee_id ? firstName(profiles.map.get(l.assignee_id)) : 'personne'}`} />
+          )}
+          {!lists.data?.length && <p className="text-center text-sm text-muted-foreground">Aucune liste en cours.</p>}
+        </>
       )}
     </div>
   )
 }
 
-function ListGroup({
-  title, lists, who,
-}: {
-  title: string
-  lists: ReturnType<typeof useQuickLists>['data'] & object
-  who: (l: NonNullable<ReturnType<typeof useQuickLists>['data']>[number]) => string
-}) {
+type ListRow = NonNullable<ReturnType<typeof useQuickLists>['data']>[number]
+
+function ListGroup({ title, lists, who }: { title: string; lists: ListRow[]; who: (l: ListRow) => string }) {
   return (
     <section className="grid gap-2">
-      <h2 className="text-sm font-semibold text-muted-foreground">{title}</h2>
+      <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {title} <span className="font-normal">· {lists.length}</span>
+      </h2>
       {lists.map((l) => {
         const total = l.quick_list_items.length
         const done = l.quick_list_items.filter((i) => i.done).length
+        const urgent = l.quick_list_items.filter((i) => i.urgent && !i.done).length
+        const late = l.quick_list_items.filter((i) => !i.done && i.due_date && dueState(i.due_date) < 0).length
         const pct = total ? Math.round((done / total) * 100) : 0
         return (
-          <Link key={l.id} to={`/listes/${l.id}`}>
-            <Card className="flex items-center gap-3 p-3 transition hover:border-primary/40">
+          <Link key={l.id} to={`/listes/${l.id}`} className="group">
+            <Card className="flex items-center gap-4 p-4 transition group-hover:border-primary/40 group-hover:shadow-md">
+              <ProgressRing pct={pct} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{l.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {who(l)} · {formatDistanceToNow(new Date(l.created_at), { addSuffix: true, locale: fr })}
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span>{who(l)} · {formatDistanceToNow(new Date(l.created_at), { addSuffix: true, locale: fr })}</span>
+                  {urgent > 0 && <span className="rounded-full bg-red-600/10 px-1.5 py-0.5 font-semibold text-red-600 dark:text-red-400">🔥 {urgent}</span>}
+                  {late > 0 && <span className="rounded-full bg-orange-500/10 px-1.5 py-0.5 font-semibold text-orange-600 dark:text-orange-400">{late} en retard</span>}
                 </p>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div className={cn('h-full rounded-full', pct === 100 ? 'bg-emerald-500' : 'bg-primary')} style={{ width: `${pct}%` }} />
-                </div>
               </div>
-              <span className={cn('shrink-0 text-sm font-semibold tabular-nums', pct === 100 && 'text-emerald-600')}>{done}/{total}</span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              <span className={cn('shrink-0 text-sm font-semibold tabular-nums text-muted-foreground', pct === 100 && 'text-emerald-600')}>{done}/{total}</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
             </Card>
           </Link>
         )
@@ -99,7 +103,23 @@ function ListGroup({
   )
 }
 
-function NewList({ people, myId }: { people: { id: string; first_name: string; last_name: string; email: string }[]; myId?: string }) {
+/** Petit anneau d'avancement (vert quand tout est fait). */
+function ProgressRing({ pct }: { pct: number }) {
+  const r = 16
+  const c = 2 * Math.PI * r
+  return (
+    <svg viewBox="0 0 40 40" className="size-10 shrink-0 -rotate-90" aria-hidden>
+      <circle cx="20" cy="20" r={r} fill="none" strokeWidth="4" className="stroke-muted" />
+      <circle
+        cx="20" cy="20" r={r} fill="none" strokeWidth="4" strokeLinecap="round"
+        className={pct === 100 ? 'stroke-emerald-500' : 'stroke-primary'}
+        strokeDasharray={c} strokeDashoffset={c - (c * pct) / 100}
+      />
+    </svg>
+  )
+}
+
+function NewList({ people, myId, startOpen }: { people: { id: string; first_name: string; last_name: string; email: string }[]; myId?: string; startOpen?: boolean }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -118,6 +138,8 @@ function NewList({ people, myId }: { people: { id: string; first_name: string; l
   const carryLeft = carry.data?.items.filter((i) => !i.done) ?? []
   const [title, setTitle] = useState('')
   const [saving, setSaving] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const open = opened || !!startOpen || !!carryId || !!text
   let saved = ''
   try {
     saved = localStorage.getItem(LAST_PERSON) ?? ''
@@ -198,9 +220,40 @@ function NewList({ people, myId }: { people: { id: string; first_name: string; l
     }
   }
 
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpened(true)}
+        className="flex items-center gap-3 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-left transition hover:border-primary/60 hover:bg-primary/10"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Plus className="size-5" /></span>
+        <span className="min-w-0">
+          <span className="block font-semibold">Nouvelle liste</span>
+          <span className="block text-sm text-muted-foreground">Collez ou dictez votre liste, elle devient des cases à cocher.</span>
+        </span>
+      </button>
+    )
+
   return (
-    <Card className="grid gap-3 p-4">
-      <h2 className="font-semibold">Nouvelle liste</h2>
+    <Card className="grid gap-3 p-4 shadow-md">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">Nouvelle liste</h2>
+        {!carryId && !startOpen && (
+          <button
+            type="button"
+            aria-label="Fermer"
+            className="rounded-md p-1 text-muted-foreground hover:bg-accent"
+            onClick={() => {
+              setText('')
+              setTitle('')
+              setOpened(false)
+            }}
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
       {carryId && carry.data?.list && (
         <div className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
           <Repeat className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -253,6 +306,7 @@ function NewList({ people, myId }: { people: { id: string; first_name: string; l
       )}
       <div className="relative">
       <Textarea
+        autoFocus={opened}
         rows={10}
         value={text}
         onChange={(e) => setText(e.target.value)}

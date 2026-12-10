@@ -1,16 +1,13 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Building2, CheckSquare, Mail, Plus, Trash2 } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/misc'
 import { useAuth } from '@/context/auth'
-import { useCompanies } from '@/hooks/data'
-import { slugify } from '@/lib/labels'
 import { errorMessage, supabase } from '@/lib/supabase'
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -18,7 +15,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-full items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><CheckSquare className="size-5" /></span>
+          <img src="/favicon.svg" alt="" className="size-9 rounded-xl" />
           <span className="text-lg font-semibold">Pilotage</span>
         </div>
         {children}
@@ -141,59 +138,6 @@ export function SetPassword() {
         </CardContent>
       </Card>
     </Shell>
-  )
-}
-
-const DEFAULT_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#0ea5e9']
-
-/** Parcours de configuration initiale (super-administrateur). */
-export function Setup() {
-  const { isSuperAdmin } = useAuth()
-  const companies = useCompanies()
-  const qc = useQueryClient()
-  const navigate = useNavigate()
-  const [rows, setRows] = useState([
-    { name: 'Société 1', color: DEFAULT_COLORS[0] },
-    { name: 'Société 2', color: DEFAULT_COLORS[1] },
-    { name: 'Société 3', color: DEFAULT_COLORS[2] },
-  ])
-  const [loading, setLoading] = useState(false)
-  if (!isSuperAdmin) return <Navigate to="/" replace />
-  if (companies.data?.length) return <Navigate to="/" replace />
-
-  async function create() {
-    setLoading(true)
-    const payload = rows.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), color: r.color, slug: `${slugify(r.name)}-${Math.random().toString(36).slice(2, 6)}` }))
-    const { error } = await supabase.from('companies').insert(payload)
-    setLoading(false)
-    if (error) return toast.error(errorMessage(error))
-    toast.success('Sociétés créées. Invitez maintenant vos collaborateurs.')
-    await qc.invalidateQueries({ queryKey: ['companies'] })
-    navigate('/collaborateurs')
-  }
-
-  return (
-    <div className="mx-auto max-w-xl py-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg"><Building2 className="size-5" /> Configurer vos sociétés</CardTitle>
-          <CardDescription>Étape 1 sur 2 : nommez vos sociétés et choisissez leur couleur. Le logo s’ajoute ensuite dans Paramètres › Sociétés. Étape 2 : inviter vos collaborateurs.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3">
-          {rows.map((r, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <Input type="color" className="w-12 p-1" value={r.color} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))} />
-              <Input value={r.name} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-              {rows.length > 1 && <Button size="icon" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 /></Button>}
-            </div>
-          ))}
-          <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setRows([...rows, { name: `Société ${rows.length + 1}`, color: DEFAULT_COLORS[rows.length % 5] }])}>
-            <Plus /> Ajouter une société
-          </Button>
-          <Button onClick={create} disabled={loading}>{loading && <Spinner className="text-primary-foreground" />} Créer les sociétés</Button>
-        </CardContent>
-      </Card>
-    </div>
   )
 }
 
