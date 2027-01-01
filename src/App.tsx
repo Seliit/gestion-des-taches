@@ -9,6 +9,7 @@ import Bilan from '@/pages/lists/Bilan'
 import ProductBoard from '@/pages/products/ProductBoard'
 import ShoppingList from '@/pages/products/ShoppingList'
 import Account from '@/pages/Account'
+import Agenda from '@/pages/agenda/Agenda'
 import { Login, NotConfigured, SetPassword } from '@/pages/Auth'
 
 function Protected() {
@@ -30,7 +31,7 @@ function Protected() {
   return <AppLayout />
 }
 
-/** L'app se résume à deux choses : les listes et les idées produits. */
+/** L'app se résume à trois choses : les listes, l'agenda et les idées produits. */
 export default function App() {
   if (!isConfigured) return <NotConfigured />
   return (
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="listes/:id" element={<ListDetail />} />
         <Route path="produits" element={<ProductBoard />} />
         <Route path="produits/courses" element={<ShoppingList />} />
+        <Route path="agenda" element={<Agenda />} />
         <Route path="compte" element={<Account />} />
         {/* Les anciennes pages (tâches, projets, stock…) renvoient vers les listes. */}
         <Route path="*" element={<Navigate to="/" replace />} />
