@@ -379,6 +379,33 @@ select t.ok((select count(*) from quick_lists) = 1, 'super-admin voit toutes les
 :as_anon
 select t.throws('select * from quick_lists', 'anonyme : aucun accès aux listes');
 
+-- ===================== 18. Agenda =====================
+:as_super
+insert into appointments (id, title, starts_at, location, list_id) values
+  ('a1000000-0000-0000-0000-000000000001', 'RDV Hicham', now() + interval '23 hours', 'Nantes', 'f1000000-0000-0000-0000-000000000001'),
+  ('a1000000-0000-0000-0000-000000000002', 'Train Clermont', now() + interval '50 minutes', null, null),
+  ('a1000000-0000-0000-0000-000000000003', 'Salon', now() + interval '10 days', null, null);
+select t.ok((select count(*) from appointments) = 3, 'super-admin note ses rendez-vous');
+:as_emp3
+select t.ok((select count(*) from appointments) = 0, 'un tiers ne voit pas les rendez-vous');
+select t.ok(t.rows('update appointments set title = ''x''') = 0, 'un tiers ne modifie pas les rendez-vous');
+select t.ok(t.rows('delete from appointments') = 0, 'un tiers ne supprime pas les rendez-vous');
+insert into appointments (title, starts_at) values ('Dentiste', now() + interval '3 days');
+select t.ok((select count(*) from appointments) = 1, 'chacun note ses propres rendez-vous');
+select t.throws($q$insert into appointments (title, starts_at, created_by) values ('x', now(), '00000000-0000-0000-0000-00000000000a')$q$, 'pas de rendez-vous au nom d''un autre');
+select t.throws($q$insert into appointments (title, starts_at, list_id) values ('x', now(), 'f1000000-0000-0000-0000-000000000001')$q$, 'pas de lien vers une liste qu''on ne voit pas');
+select t.throws('select public.send_appointment_reminders()', 'rappels : non déclenchables depuis l''app');
+:as_pg
+select t.ok(public.send_appointment_reminders() = 2, 'rappels envoyés : la veille et 1 h avant');
+select t.ok(public.send_appointment_reminders() = 0, 'rappels : une seule fois');
+select t.ok(exists (select 1 from notifications where title = 'Rendez-vous demain' and link = '/agenda?rdv=a1000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-00000000000a'), 'rappel de la veille pour le super-admin');
+select t.ok(exists (select 1 from notifications where title like 'Rendez-vous dans moins%' and body like 'Train Clermont%'), 'rappel 1 h avant');
+select t.ok(not exists (select 1 from notifications where link like '/agenda%' and user_id = '00000000-0000-0000-0000-0000000000e3'), 'un tiers ne reçoit pas les rappels des autres');
+update appointments set starts_at = now() + interval '20 hours' where id = 'a1000000-0000-0000-0000-000000000001';
+select t.ok((select reminded_day_at is null from appointments where id = 'a1000000-0000-0000-0000-000000000001'), 'rendez-vous déplacé : rappels remis à zéro');
+:as_anon
+select t.throws('select * from appointments', 'anonyme : aucun accès à l''agenda');
+
 \o
 reset role;
 \echo 'Tous les tests de sécurité sont passés.'

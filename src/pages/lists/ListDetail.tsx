@@ -13,6 +13,8 @@ import { dueLabel, dueState, itemsToText, listToMessage, sortItems } from '@/lib
 import { errorMessage, supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 import { type QuickListItem, saveTemplate, useQuickList, useTemplates, useToggleItem } from './hooks'
+import { ListAppointmentsBanner } from '@/pages/agenda/Agenda'
+import { useListAppointments } from '@/pages/agenda/hooks'
 
 /** Une liste : un bloc par société, un appui sur une ligne la coche. */
 export default function ListDetail() {
@@ -25,6 +27,7 @@ export default function ListDetail() {
   const profiles = useProfiles()
   const toggle = useToggleItem(id ?? '')
   const templates = useTemplates()
+  const appointments = useListAppointments(id)
   const [editing, setEditing] = useState(false)
   const [newText, setNewText] = useState<Record<string, string>>({})
 
@@ -113,6 +116,7 @@ export default function ListDetail() {
         </div>
         <span className={cn('mt-1 shrink-0 text-lg font-semibold tabular-nums', pct === 100 && 'text-emerald-600')}>{done}/{items.length}</span>
       </div>
+      <ListAppointmentsBanner items={appointments.data ?? []} />
       <div className="h-2 overflow-hidden rounded-full bg-muted">
         <div className={cn('h-full rounded-full transition-all', pct === 100 ? 'bg-emerald-500' : 'bg-primary')} style={{ width: `${pct}%` }} />
       </div>

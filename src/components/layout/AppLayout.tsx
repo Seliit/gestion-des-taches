@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ListChecks, LogOut, Monitor, Moon, Sun, TrendingUp, UserRound } from 'lucide-react'
+import { CalendarDays, ListChecks, LogOut, Monitor, Moon, Sun, TrendingUp, UserRound } from 'lucide-react'
 import { Avatar } from '@/components/ui/misc'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -13,9 +13,10 @@ import { fullName } from '@/lib/labels'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
-/** Les deux seules parties de l'app. */
+/** Les trois parties de l'app. */
 const TABS = [
   { to: '/', label: 'Listes', icon: ListChecks, match: (p: string) => p === '/' || p.startsWith('/listes') },
+  { to: '/agenda', label: 'Agenda', icon: CalendarDays, match: (p: string) => p.startsWith('/agenda') },
   { to: '/produits', label: 'Idées produits', icon: TrendingUp, match: (p: string) => p.startsWith('/produits') },
 ]
 
@@ -37,6 +38,10 @@ function useRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_lists' }, () => {
         qc.invalidateQueries({ queryKey: ['quick_lists'] })
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => {
+        qc.invalidateQueries({ queryKey: ['appointments'] })
+        qc.invalidateQueries({ queryKey: ['appointment'] })
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'product_cards' }, () => {
         qc.invalidateQueries({ queryKey: ['product_cards'] })
       })
@@ -45,8 +50,8 @@ function useRealtime() {
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, (payload) => {
         const n = payload.new as { title: string; body: string | null; link: string | null }
-        // On ne garde que les alertes qui mènent à une liste ou à une idée produit.
-        if (n.link && !/^\/(listes|produits)/.test(n.link)) return
+        // On ne garde que les alertes qui mènent à une liste, à l'agenda ou à une idée produit.
+        if (n.link && !/^\/(listes|produits|agenda)/.test(n.link)) return
         toast(n.title, { description: n.body ?? undefined, action: n.link ? { label: 'Voir', onClick: () => navigate(n.link!) } : undefined })
       })
       .subscribe()
@@ -86,8 +91,8 @@ function AccountMenu() {
 }
 
 /**
- * Mise en page : une barre en haut (logo, les deux onglets sur ordinateur, mon compte)
- * et, sur téléphone, deux gros onglets en bas de l'écran.
+ * Mise en page : une barre en haut (logo, les onglets sur ordinateur, mon compte)
+ * et, sur téléphone, trois gros onglets en bas de l'écran.
  */
 export function AppLayout() {
   const { pathname } = useLocation()
@@ -127,7 +132,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {TABS.map((t) => {
           const active = t.match(pathname)
           return (
